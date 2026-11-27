@@ -1,4 +1,6 @@
-use std::time::Duration;
+use std::{fs::File, io::Write, time::Duration};
+
+use openrnet::{command::rnet_id, socket};
 
 use crate::{chair::Chair, error::ChairError};
 
@@ -7,24 +9,13 @@ mod error;
 
 #[tokio::main]
 async fn main() -> Result<(), ChairError> {
-    let rsock = openrnet::socket::RnetSock::on_can0(0).unwrap();
-    let mut chair = Chair::new(rsock);
-    // chair.honk(1000).await?;
-    println!("setting speed to 20");
-    chair.set_speed(20).await?;
-    println!("moving forward");
-    chair.forward(1000).await?;
-    // chair.honk(500).await?;
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    println!("setting speed to 50");
-    chair.set_speed(50).await?;
-    println!("moving forward");
-    chair.forward(1000).await?;
-    // chair.honk(500).await?;
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    println!("setting speed to MAX");
-    chair.set_speed(100).await?;
-    println!("moving forward");
-    chair.forward(1000).await?;
-    Ok(())
+    let rsock = openrnet::socket::RnetSock::on_can0(0)?;
+    let mut file = File::open("joystick.log").unwrap();
+
+    loop {
+        let data = rsock.wait_for(rnet_id::JOYSTICK, socket::WAIT_ACCEPT_ANY_DEVICE, None).await?;
+        if let Err(e) = writeln!(file, "x:{}, y:{}", data[0], data[1]) {
+            eprintln!("Error writing to file: {}", e);
+        }
+    }
 }
